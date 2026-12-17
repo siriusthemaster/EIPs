@@ -50,26 +50,27 @@ Used outside this folder: [Glaux v0.11.0](https://github.com/glaux-eth/glaux/rel
 
 ## Case 7: SETSELFDELEGATE in initcode (EIPs PR 12947)
 
-[PR 12947](https://github.com/ethereum/EIPs/pull/12947) lets `SETSELFDELEGATE` run while the account is under construction, so a factory can create an account that starts as an ECDSA-disabled delegation. `factory-cases.json` (format in `factory-schema.json`) has 14 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
+[PR 12947](https://github.com/ethereum/EIPs/pull/12947) lets `SETSELFDELEGATE` run in the initcode frame of the account, so a factory can create an account that starts as an ECDSA-disabled delegation. The cases follow the PR at `484d8a61`: in the initcode frame the instruction ends the frame and the creation deposits `0xef0101 || delegate` as `RETURN` deposits code; in any frame the initcode enters, the account has no code yet and the instruction halts there. `factory-cases.json` (format in `factory-schema.json`) has 15 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
 
 | Sub-case | What happens | Expected |
 |---|---|---|
 | f01 | `CREATE2`, initcode `PUSH20 D1, SETSELFDELEGATE, STOP` | created, code `0xef0101 || D1` |
 | f02 | same initcode with `CREATE` | created, code `0xef0101 || D1` |
-| f03, f04 | the initcode reaches `SETSELFDELEGATE` through `DELEGATECALL` or `CALLCODE` | recorded and deposited |
-| f05 | D1 recorded through `DELEGATECALL`, then the initcode returns one byte | creation fails as for invalid code |
-| f06 | D1 recorded through `DELEGATECALL`, then the initcode reverts | creation fails |
-| f07 | the frame that recorded D1 reverts, the initcode catches it and stops | created with empty code |
-| f08 | `SETSELFDELEGATE(0)` in initcode | halt, creation fails |
+| f03, f04 | the initcode reaches `SETSELFDELEGATE(D1)` through `DELEGATECALL` or `CALLCODE` | that frame halts, created with empty code |
+| f05 | as f03, then the initcode returns one byte `0x01` | created, code `0x01` (no indicator involved) |
+| f06 | as f03, then the initcode reverts | creation fails |
+| f07 | a frame the initcode enters reaches the library through `DELEGATECALL`, the library halts, the frame reverts, the initcode stops | created with empty code |
+| f08 | `SETSELFDELEGATE(0)` in the initcode frame | halt, creation fails |
 | f09 | `SETSELFDELEGATE` through `STATICCALL` from initcode | halt of that frame, created with empty code |
-| f10 | D1 recorded, then D2 | deposited `0xef0101 || D2`, 9100 + 9100 gas |
-| f11 | D1 recorded twice | second record 100 gas |
+| f10 | the library attempt with D1 halts, then the initcode executes `SETSELFDELEGATE(D2)` | created, code `0xef0101 || D2`, 100 per attempt |
+| f11 | as f10 with D1 in both places | created, code `0xef0101 || D1` |
 | f12, f13 | the initcode carries a 32-byte public key commitment, two different commitments | two different `CREATE2` addresses |
 | f14 | initcode without `SETSELFDELEGATE` that returns runtime code | normal creation |
+| f15 | two `SETSELFDELEGATE` in the initcode frame, D1 then D2 | the first ends the frame, code `0xef0101 || D1` |
 
 Status: checked against the reference state machine in `generate_vectors.py` only. revm does not implement `SETSELFDELEGATE`, so these sub-cases have not run on an EVM or a client that implements PR 12947. The `CREATE2` addresses are cross-checked with `cast create2` and with the Solidity formula.
 
-Gas is the opcode charge only (100, or 100 + 9000 for a write). The code deposit cost of the 23 bytes is not included. PR 12947 notes that the write may be charged twice and leaves that open.
+Gas is the opcode charge only: `SETSELFDELEGATE_ACCESS_GAS` (100) per attempt. In the initcode frame the instruction charges no `SETSELFDELEGATE_WRITE_GAS`; the deposit pays the code deposit cost of 23 bytes and, under EIP-8037, the state gas of a 23-byte deposit, which the vectors do not include.
 
 ## Generator
 

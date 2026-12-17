@@ -36,7 +36,6 @@ type vector struct {
 	Msg          string `json:"msg"`
 	Proof        string `json:"proof"`
 	Valid        bool   `json:"valid"`
-	Comment      string `json:"comment,omitempty"`
 }
 
 func keccak(b []byte) []byte {
@@ -183,7 +182,6 @@ func negatives(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, pk, msg, s
 		out = append(out, vector{
 			ParameterSet: s.Name, Verifier: s.Address, Gas: s.Gas,
 			PublicKey: hx(pk), Key: hx(c.key), Msg: hx(msg), Proof: hx(proof), Valid: false,
-			Comment: c.comment,
 		})
 	}
 	if !claim(pub, len(sig), key, msg, append(append([]byte{}, pk...), sig...)) {

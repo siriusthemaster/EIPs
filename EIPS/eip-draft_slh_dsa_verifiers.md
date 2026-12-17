@@ -138,13 +138,16 @@ The two addresses become claim-only. As EIP-8141 specifies for its verifiers, a 
 
 The [verifier vectors](../assets/eip-draft_slh_dsa_verifiers/verifier-vectors.json) give, for each parameter set, a public key, the key its claim uses, a message, the proof, and the gas cost, with the expected result `true`. Keys are generated from a seed derived deterministically from the parameter set's name, and each signature is the deterministic signature of the message with the empty context.
 
-Eight vectors per parameter set have the expected result `false`. Each uses the same key pair and message and is wrong in one way only, named in its `comment`:
+Eight vectors per parameter set have the expected result `false`. Each uses the same key pair and message and is wrong in one way only. They follow the valid vectors, `SLH-DSA-SHAKE-256s` at positions 2 to 9 and `SLH-DSA-SHAKE-256f` at positions 10 to 17 of the file (counted from 0), in this order:
 
-- a signature made with a non-empty context string, which verifies under that context but not under the empty context this EIP fixes;
-- a pre-hash signature, FIPS 205 Algorithm 23 over the SHAKE256 hash of the message, which the pure variant this EIP uses does not accept;
-- a `key` that is not `keccak256(pk)`: the valid key with its first bit flipped;
-- a proof one byte short and a proof one byte long;
-- one bit flipped in `R`, in `SIG_FORS` and in `SIG_HT`.
+1. a signature made with the non-empty context string "EIP-8141", which verifies under that context but not under the empty context this EIP fixes;
+2. a pre-hash signature, FIPS 205 Algorithm 23 over the SHAKE256 hash of the message with the empty context, which the pure variant this EIP uses does not accept;
+3. a `key` that is not `keccak256(pk)`: the valid key with its first bit flipped;
+4. a proof one byte short: the last signature byte removed;
+5. a proof one byte long: a zero byte appended;
+6. one bit flipped in `R`, signature byte 0;
+7. one bit flipped in `SIG_FORS`, signature byte 5312 for `SLH-DSA-SHAKE-256s` and 5632 for `SLH-DSA-SHAKE-256f`;
+8. one bit flipped in `SIG_HT`, the last signature byte: byte 29791 for `SLH-DSA-SHAKE-256s` and 49855 for `SLH-DSA-SHAKE-256f`.
 
 The vectors were produced by the [generator](../assets/eip-draft_slh_dsa_verifiers/generate-vectors.go), which also checks every invalid vector against the steps of the verifier above, and cross-checked against a second FIPS 205 implementation.
 

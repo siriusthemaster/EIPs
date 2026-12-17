@@ -45,6 +45,8 @@ function delegation(address a) view returns (bool delegated, bool ecdsaDisabled,
 }
 ```
 
+Used outside this folder: [Glaux v0.11.0](https://github.com/glaux-eth/glaux/releases/tag/v0.11.0) (pre-release, 16 December 2026) carries a byte-identical copy of `detector-cases.json` at `test/vectors/eip7851/detector-cases.json` (git blob `c2d4f48`), and its release notes say its tests validate all 9 cases.
+
 
 ## Case 7: SETSELFDELEGATE in initcode (EIPs PR 12947)
 

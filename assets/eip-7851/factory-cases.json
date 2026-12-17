@@ -518,6 +518,162 @@
         }
       ],
       "spec": "When the initcode of an account completes successfully and a delegation indicator is pending for that account, the creation does not deposit the returned data. If the returned data is empty, the creation deposits the pending indicator as the code of that account and clears it."
+    },
+    "f15_depositedIndicator_visibleAfterCreation": {
+      "afterCreation": [
+        {
+          "op": "readCode"
+        }
+      ],
+      "creation": {
+        "create2Address": "0x9b3ff98c48d043c3fec7024ef99bb939c70ff506",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "initcode": "0x73d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a700",
+        "op": "CREATE2",
+        "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "description": "The factory creates the account with F_OK and then reads its code in the same transaction: it sees ef0101||D1 at once, before the end of the top-level frame.",
+      "expected": {
+        "afterTransaction": {
+          "attempts": [],
+          "deleted": false,
+          "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+          "observedCode": [
+            "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+          ],
+          "writtenCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+        },
+        "attempts": [
+          {
+            "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "gas": 100,
+            "result": "recorded"
+          }
+        ],
+        "creation": "created",
+        "ecdsaDisabled": true,
+        "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+        "returnedData": "0x",
+        "totalGas": 100
+      },
+      "group": "case7",
+      "initcodeBody": [
+        {
+          "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+          "op": "setSelfDelegate"
+        }
+      ],
+      "spec": "For an account that is being created, code(authority) stays empty until the creation completes, and the deposited indicator is visible from then on, without waiting for the end of the top-level frame."
+    },
+    "f16_laterRecord_writtenAtFrameEnd": {
+      "afterCreation": [
+        {
+          "delegate": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+          "op": "callSetSelfDelegate"
+        },
+        {
+          "op": "readCode"
+        }
+      ],
+      "creation": {
+        "create2Address": "0x9b3ff98c48d043c3fec7024ef99bb939c70ff506",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "initcode": "0x73d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a700",
+        "op": "CREATE2",
+        "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "description": "After the creation, a call to the account runs SETSELFDELEGATE(D2) with the ordinary rules (the account is no longer being created, so the new indicator charges the write, 9100). A read before the end of the frame still sees ef0101||D1; the write at the end leaves ef0101||D2.",
+      "expected": {
+        "afterTransaction": {
+          "attempts": [
+            {
+              "delegate": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+              "gas": 9100,
+              "result": "recorded"
+            }
+          ],
+          "deleted": false,
+          "finalCode": "0xef0101d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+          "observedCode": [
+            "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+          ],
+          "writtenCode": "0xef0101d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+        },
+        "attempts": [
+          {
+            "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "gas": 100,
+            "result": "recorded"
+          }
+        ],
+        "creation": "created",
+        "ecdsaDisabled": true,
+        "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+        "returnedData": "0x",
+        "totalGas": 100
+      },
+      "group": "case7",
+      "initcodeBody": [
+        {
+          "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+          "op": "setSelfDelegate"
+        }
+      ],
+      "spec": "Until the write, code(authority) is unchanged for every observer. EXTCODESIZE, EXTCODEHASH, and EXTCODECOPY of authority observe the indicator the account still holds, without following it. If authority is not being created, and indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS. Record indicator as the pending delegation indicator of authority, replacing any recorded before."
+    },
+    "f17_createdAndSelfDestructed_deletedAfterWrite": {
+      "afterCreation": [
+        {
+          "delegate": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+          "op": "callSetSelfDelegate"
+        },
+        {
+          "op": "callSelfDestruct"
+        }
+      ],
+      "creation": {
+        "create2Address": "0x9b3ff98c48d043c3fec7024ef99bb939c70ff506",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "initcode": "0x73d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a700",
+        "op": "CREATE2",
+        "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "description": "As f16, then a call to the account self-destructs it. The account was created in this transaction, so the write of ef0101||D2 happens first and EIP-6780 then deletes the account: no code at the end.",
+      "expected": {
+        "afterTransaction": {
+          "attempts": [
+            {
+              "delegate": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+              "gas": 9100,
+              "result": "recorded"
+            }
+          ],
+          "deleted": true,
+          "finalCode": "0x",
+          "observedCode": [],
+          "writtenCode": "0xef0101d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+        },
+        "attempts": [
+          {
+            "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "gas": 100,
+            "result": "recorded"
+          }
+        ],
+        "creation": "created",
+        "ecdsaDisabled": true,
+        "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+        "returnedData": "0x",
+        "totalGas": 100
+      },
+      "group": "case7",
+      "initcodeBody": [
+        {
+          "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+          "op": "setSelfDelegate"
+        }
+      ],
+      "spec": "It happens before EIP-6780 deletes the accounts that were created and self-destructed in the same transaction, so such an account is deleted also when an indicator was written for it."
     }
   },
   "eip": 7851,

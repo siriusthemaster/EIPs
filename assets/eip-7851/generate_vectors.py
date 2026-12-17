@@ -220,6 +220,9 @@ FSPEC = {
     "nonempty": "Otherwise the creation fails with an exceptional halt, as when the returned code is invalid, and the pending indicator is discarded with the other state changes of the creation.",
     "revert": "Pending delegation indicators follow normal EVM revert semantics: if a call frame reverts or halts exceptionally, each account has again the pending delegation indicator, if any, that it had when the frame was entered.",
     "create2": "A CREATE2 address commits to the initcode, so a factory that puts the account's public key, or the hash of its signer configuration, into the initcode and writes it to storage there binds the address to that key: nobody can deploy the same address with another key.",
+    "visible": "For an account that is being created, code(authority) stays empty until the creation completes, and the deposited indicator is visible from then on, without waiting for the end of the top-level frame.",
+    "until": "Until the write, code(authority) is unchanged for every observer. EXTCODESIZE, EXTCODEHASH, and EXTCODECOPY of authority observe the indicator the account still holds, without following it.",
+    "selfdestruct": "It happens before EIP-6780 deletes the accounts that were created and self-destructed in the same transaction, so such an account is deleted also when an indicator was written for it.",
     "once": "If authority is not being created, and indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS. Record indicator as the pending delegation indicator of authority, replacing any recorded before.",
 }
 
@@ -290,6 +293,42 @@ def run_creation(body):
             "ecdsaDisabled": ecdsa_disabled(code)}
 
 
+# Operations after the creation, in the same transaction and the same top-level frame:
+#   {op: readCode}: the factory reads the code of the new account (EXTCODESIZE/EXTCODECOPY).
+#   {op: callSetSelfDelegate, delegate}: a call to the new account whose delegate code executes
+#     SETSELFDELEGATE(delegate). The account is no longer being created and holds a delegation
+#     indicator, so the ordinary rules apply: it records a pending indicator, written when the
+#     top-level frame ends.
+#   {op: callSelfDestruct}: a call to the new account whose delegate code executes SELFDESTRUCT.
+#     The account was created in this transaction, so EIP-6780 deletes it.
+
+
+def run_after_creation(code, ops):
+    """Continue the transaction after a successful creation that left `code` at the account."""
+    pending, destroyed, observed, attempts = None, False, [], []
+    for o in ops:
+        op = o["op"]
+        if op == "readCode":
+            observed.append(code)  # a pending indicator is never observed
+        elif op == "callSetSelfDelegate":
+            assert code.startswith("0xef0100") or code.startswith("0xef0101"), "needs a delegation indicator"
+            d = o["delegate"].lower()
+            ind = indicator("ef0101", d)
+            cmp = pending if pending is not None else code
+            gas = ACCESS + (WRITE if ind != cmp else 0)
+            pending = ind
+            attempts.append({"delegate": d, "result": "recorded", "gas": gas})
+        elif op == "callSelfDestruct":
+            destroyed = True
+        else:
+            raise ValueError(op)
+    # end of the top-level frame: first the write of pending indicators, then EIP-6780 deletion
+    written = pending if pending is not None else code
+    final = "0x" if destroyed else written
+    return {"observedCode": observed, "attempts": attempts, "writtenCode": written,
+            "deleted": destroyed, "finalCode": final}
+
+
 def push_initcode(delegate, tail_hex):
     # PUSH20 delegate, SETSELFDELEGATE, then tail
     return "0x73" + delegate[2:] + "a7" + tail_hex
@@ -310,7 +349,7 @@ PK_COMMIT = keccak256(bytes.fromhex("02" + "11" * 32)).hex()  # stands for the a
 F_OK = push_initcode(D1, "00")  # PUSH20 D1, SETSELFDELEGATE, STOP
 
 
-def fcase(cid, desc, spec, create_op, initcode, body, extra=None):
+def fcase(cid, desc, spec, create_op, initcode, body, extra=None, after=None):
     c = {"group": "case7", "description": desc, "spec": spec,
          "creation": {"op": create_op, "factory": FACTORY, "initcode": initcode},
          "initcodeBody": body}
@@ -320,6 +359,10 @@ def fcase(cid, desc, spec, create_op, initcode, body, extra=None):
     if extra:
         c.update(extra)
     c["expected"] = run_creation(body)
+    if after is not None:
+        assert c["expected"]["creation"] == "created"
+        c["afterCreation"] = after
+        c["expected"]["afterTransaction"] = run_after_creation(c["expected"]["finalCode"], after)
     return cid, c
 
 
@@ -356,6 +399,14 @@ def build_factory_cases():
               FSPEC["create2"], "CREATE2", ic_other, [sd(D1)], {"publicKeyCommitment": "0x" + keccak256(bytes.fromhex("02" + "22" * 32)).hex()}),
         fcase("f14_noSetSelfDelegate_returnedCodeDeployed", "Initcode without SETSELFDELEGATE that returns runtime code: normal creation, the returned code is deployed.",
               FSPEC["deposit"], "CREATE2", "0x6003600c60003960036000f3", [{"op": "return", "data": "0x600160"}]),
+        fcase("f15_depositedIndicator_visibleAfterCreation", "The factory creates the account with F_OK and then reads its code in the same transaction: it sees ef0101||D1 at once, before the end of the top-level frame.",
+              FSPEC["visible"], "CREATE2", F_OK, [sd(D1)], after=[{"op": "readCode"}]),
+        fcase("f16_laterRecord_writtenAtFrameEnd", "After the creation, a call to the account runs SETSELFDELEGATE(D2) with the ordinary rules (the account is no longer being created, so the new indicator charges the write, 9100). A read before the end of the frame still sees ef0101||D1; the write at the end leaves ef0101||D2.",
+              FSPEC["until"] + " " + FSPEC["once"], "CREATE2", F_OK, [sd(D1)],
+              after=[{"op": "callSetSelfDelegate", "delegate": D2}, {"op": "readCode"}]),
+        fcase("f17_createdAndSelfDestructed_deletedAfterWrite", "As f16, then a call to the account self-destructs it. The account was created in this transaction, so the write of ef0101||D2 happens first and EIP-6780 then deletes the account: no code at the end.",
+              FSPEC["selfdestruct"], "CREATE2", F_OK, [sd(D1)],
+              after=[{"op": "callSetSelfDelegate", "delegate": D2}, {"op": "callSelfDestruct"}]),
     ]
     cases = dict(rows)
     assert cases["f12_create2_pkCommitmentInInitcode_bindsAddress"]["creation"]["create2Address"] != cases["f13_create2_otherPkCommitment_otherAddress"]["creation"]["create2Address"]

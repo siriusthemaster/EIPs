@@ -48,7 +48,7 @@ function delegation(address a) view returns (bool delegated, bool ecdsaDisabled,
 
 ## Case 7: SETSELFDELEGATE in initcode (EIPs PR 12947)
 
-[PR 12947](https://github.com/ethereum/EIPs/pull/12947) lets `SETSELFDELEGATE` run while the account is under construction, so a factory can create an account that starts as an ECDSA-disabled delegation. `factory-cases.json` (format in `factory-schema.json`) has 14 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
+[PR 12947](https://github.com/ethereum/EIPs/pull/12947) lets `SETSELFDELEGATE` run while the account is under construction, so a factory can create an account that starts as an ECDSA-disabled delegation. `factory-cases.json` (format in `factory-schema.json`) has 17 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
 
 | Sub-case | What happens | Expected |
 |---|---|---|
@@ -64,6 +64,9 @@ function delegation(address a) view returns (bool delegated, bool ecdsaDisabled,
 | f11 | D1 recorded twice | deposited `0xef0101 || D1`, 100 + 100 gas |
 | f12, f13 | the initcode carries a 32-byte public key commitment, two different commitments | two different `CREATE2` addresses |
 | f14 | initcode without `SETSELFDELEGATE` that returns runtime code | normal creation |
+| f15 | f01, then the factory reads the new account's code in the same transaction | sees `0xef0101 || D1` at once, before the frame ends |
+| f16 | f01, then a call to the account records D2; a read follows | the read still sees `0xef0101 || D1`; written `0xef0101 || D2` at the end, 9100 gas |
+| f17 | f16's record, then a call that self-destructs the account | `0xef0101 || D2` is written first, then EIP-6780 deletes the account |
 
 Status: checked against the reference state machine in `generate_vectors.py` only. revm does not implement `SETSELFDELEGATE`, so these sub-cases have not run on an EVM or a client that implements PR 12947. The `CREATE2` addresses are cross-checked with `cast create2` and with the Solidity formula.
 

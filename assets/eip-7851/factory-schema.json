@@ -4,6 +4,50 @@
       "pattern": "^0x[0-9a-f]{40}$",
       "type": "string"
     },
+    "afterOp": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "readCode"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "delegate": {
+              "$ref": "#/$defs/address"
+            },
+            "op": {
+              "const": "callSetSelfDelegate"
+            }
+          },
+          "required": [
+            "op",
+            "delegate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "callSelfDestruct"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "attempt": {
       "additionalProperties": false,
       "properties": {
@@ -40,6 +84,12 @@
     "case": {
       "additionalProperties": false,
       "properties": {
+        "afterCreation": {
+          "items": {
+            "$ref": "#/$defs/afterOp"
+          },
+          "type": "array"
+        },
         "creation": {
           "additionalProperties": false,
           "properties": {
@@ -76,6 +126,40 @@
         "expected": {
           "additionalProperties": false,
           "properties": {
+            "afterTransaction": {
+              "additionalProperties": false,
+              "properties": {
+                "attempts": {
+                  "items": {
+                    "$ref": "#/$defs/attempt"
+                  },
+                  "type": "array"
+                },
+                "deleted": {
+                  "type": "boolean"
+                },
+                "finalCode": {
+                  "$ref": "#/$defs/hex"
+                },
+                "observedCode": {
+                  "items": {
+                    "$ref": "#/$defs/hex"
+                  },
+                  "type": "array"
+                },
+                "writtenCode": {
+                  "$ref": "#/$defs/hex"
+                }
+              },
+              "required": [
+                "observedCode",
+                "attempts",
+                "writtenCode",
+                "deleted",
+                "finalCode"
+              ],
+              "type": "object"
+            },
             "attempts": {
               "items": {
                 "$ref": "#/$defs/attempt"

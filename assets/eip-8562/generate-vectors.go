@@ -6,6 +6,8 @@ package main
 
 import (
 	"bytes"
+	"crypto"
+	_ "crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -72,7 +74,15 @@ func claim(pub *slhdsa.PublicKey, sigLen int, key, msg, proof []byte) bool {
 
 func main() {
 	msg := keccak([]byte("EIP-8141 proof frame: SLH-DSA test vector"))
-	var out, pending []vector
+	var out []vector
+	type signed struct {
+		s    set
+		pub  slhdsa.PublicKey
+		priv slhdsa.PrivateKey
+		pk   []byte
+		sig  []byte
+	}
+	var all []signed
 	for _, s := range sets {
 		id, err := slhdsa.IDByName(s.Name)
 		if err != nil {
@@ -108,9 +118,13 @@ func main() {
 			PublicKey: hx(pk), Key: hx(keccak(pk)), Msg: hx(msg), Proof: hx(proof), Valid: true,
 		})
 		fmt.Fprintf(os.Stderr, "%-20s pk=%d sig=%d proof=%d\n", s.Name, len(pk), len(sig), len(proof))
-		pending = append(pending, negatives(s, &pub, &priv, pk, msg, sig)...)
+		all = append(all, signed{s, pub, priv, pk, sig})
 	}
-	out = append(out, pending...)
+	for i, a := range all {
+		// The other set's valid signature: a real signature of the wrong length.
+		other := all[(i+1)%len(all)].sig
+		out = append(out, negatives(a.s, &a.pub, &a.priv, a.pk, msg, a.sig, other)...)
+	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(out); err != nil {
@@ -118,11 +132,11 @@ func main() {
 	}
 }
 
-// negatives returns eight invalid proofs for one parameter set. Each differs from
+// negatives returns eleven invalid proofs for one parameter set. Each differs from
 // the valid vector in one way only, and each is checked to fail for that reason
 // alone: the signatures in the context and pre-hash cases verify under the
 // variant they were made for, and every other case changes one byte or the length.
-func negatives(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, pk, msg, sig []byte) []vector {
+func negatives(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, pk, msg, sig, other []byte) []vector {
 	key := keccak(pk)
 	ctx := []byte("EIP-8141")
 	ctxSig, err := slhdsa.SignDeterministic(priv, slhdsa.NewMessage(msg), ctx)
@@ -150,6 +164,7 @@ func negatives(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, pk, msg, s
 	if !slhdsa.Verify(pub, phCheck, phSig, nil) {
 		panic("pre-hash signature does not verify as HashSLH-DSA for " + s.Name)
 	}
+	sha512Sig := preHashSign(s, pub, priv, msg)
 	// The signature is R (n = 32 bytes), then SIG_FORS, then SIG_HT.
 	forsStart := 32
 	forsEnd := forsStart + forsSize(pub.ID)
@@ -167,6 +182,9 @@ func negatives(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, pk, msg, s
 		{"one bit flipped in R, signature byte 0", key, flip(sig, 0), 0},
 		{fmt.Sprintf("one bit flipped in SIG_FORS, signature byte %d", (forsStart+forsEnd)/2), key, flip(sig, (forsStart+forsEnd)/2), 0},
 		{fmt.Sprintf("one bit flipped in SIG_HT, signature byte %d", len(sig)-1), key, flip(sig, len(sig)-1), 0},
+		{"HashSLH-DSA signature, SHA-512 pre-hash of msg, empty context", key, sha512Sig, 0},
+		{fmt.Sprintf("the other parameter set's valid signature of msg, %d bytes", len(other)), key, other, 0},
+		{"empty signature: the proof is pk alone", key, []byte{}, 0},
 	}
 	var out []vector
 	for _, c := range cases {
@@ -201,4 +219,28 @@ func forsSize(id slhdsa.ID) int {
 		return 35 * (9 + 1) * 32
 	}
 	panic("unsupported parameter set")
+}
+
+// preHashSign returns the HashSLH-DSA signature of msg with the SHA-512
+// pre-hash and the empty context, checked to verify as HashSLH-DSA.
+func preHashSign(s set, pub *slhdsa.PublicKey, priv *slhdsa.PrivateKey, msg []byte) []byte {
+	ph, err := slhdsa.NewPreHashWithHash(crypto.SHA512)
+	if err != nil {
+		panic(err)
+	}
+	ph.Write(msg)
+	phMsg, err := ph.BuildMessage()
+	if err != nil {
+		panic(err)
+	}
+	phSig, err := slhdsa.SignDeterministic(priv, phMsg, nil)
+	if err != nil {
+		panic(err)
+	}
+	ph.Write(msg)
+	phCheck, _ := ph.BuildMessage()
+	if !slhdsa.Verify(pub, phCheck, phSig, nil) {
+		panic("SHA-512 pre-hash signature does not verify as HashSLH-DSA for " + s.Name)
+	}
+	return phSig
 }

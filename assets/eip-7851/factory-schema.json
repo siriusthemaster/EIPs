@@ -257,6 +257,6 @@
     "note",
     "cases"
   ],
-  "title": "EIP-7851 test vectors, case 7: SETSELFDELEGATE in initcode (EIPs PR 12947)",
+  "title": "EIP-7851 test vectors, case 7: SETSELFDELEGATE in initcode",
   "type": "object"
 }

@@ -46,9 +46,9 @@ function delegation(address a) view returns (bool delegated, bool ecdsaDisabled,
 ```
 
 
-## Case 7: SETSELFDELEGATE in initcode (EIPs PR 12947)
+## Case 7: SETSELFDELEGATE in initcode
 
-[PR 12947](https://github.com/ethereum/EIPs/pull/12947) lets `SETSELFDELEGATE` run while the account is under construction, so a factory can create an account that starts as an ECDSA-disabled delegation. `factory-cases.json` (format in `factory-schema.json`) has 14 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
+EIP-7851 lets `SETSELFDELEGATE` run while the account is being created, so a factory can create an account that starts as an ECDSA-disabled delegation. `factory-cases.json` (format in `factory-schema.json`) has 14 sub-cases for this path. The account is created by the factory `0xfafa...fafa`, with salt 1 for `CREATE2`.
 
 | Sub-case | What happens | Expected |
 |---|---|---|
@@ -60,14 +60,14 @@ function delegation(address a) view returns (bool delegated, bool ecdsaDisabled,
 | f07 | the frame that recorded D1 reverts, the initcode catches it and stops | created with empty code |
 | f08 | `SETSELFDELEGATE(0)` in initcode | halt, creation fails |
 | f09 | `SETSELFDELEGATE` through `STATICCALL` from initcode | halt of that frame, created with empty code |
-| f10 | D1 recorded, then D2 | deposited `0xef0101 || D2`, 9100 + 9100 gas |
-| f11 | D1 recorded twice | second record 100 gas |
+| f10 | D1 recorded, then D2 | deposited `0xef0101 || D2`, 100 + 100 gas |
+| f11 | D1 recorded twice | deposited `0xef0101 || D1`, 100 + 100 gas |
 | f12, f13 | the initcode carries a 32-byte public key commitment, two different commitments | two different `CREATE2` addresses |
 | f14 | initcode without `SETSELFDELEGATE` that returns runtime code | normal creation |
 
-Status: checked against the reference state machine in `generate_vectors.py` only. revm does not implement `SETSELFDELEGATE`, so these sub-cases have not run on an EVM or a client that implements PR 12947. The `CREATE2` addresses are cross-checked with `cast create2` and with the Solidity formula.
+Status: checked against the reference state machine in `generate_vectors.py` only. revm does not implement `SETSELFDELEGATE`, so these sub-cases have not run on an EVM or a client that implements the initcode path. The `CREATE2` addresses are cross-checked with `cast create2` and with the Solidity formula.
 
-Gas is the opcode charge only (100, or 100 + 9000 for a write). The code deposit cost of the 23 bytes is not included. PR 12947 notes that the write may be charged twice and leaves that open.
+Gas is the opcode charge only. Every execution for an account that is being created costs 100 and never charges `SETSELFDELEGATE_WRITE_GAS`. The code deposit of the 23 bytes is charged as any code deposit and is not included.
 
 ## Generator
 

@@ -13,7 +13,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -21,7 +21,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -30,7 +30,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless code is empty and authority is under construction. delegate_address == address(0). When that initcode completes successfully and an indicator is pending for authority, the creation deposits the pending indicator as code(authority) in place of the returned data, with the code deposit cost of its 23 bytes."
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created. delegate_address == address(0). When the initcode of an account completes successfully and a delegation indicator is pending for that account, the creation does not deposit the returned data. If the returned data is empty, the creation deposits the pending indicator as the code of that account and clears it."
     },
     "f02_create_initcode_depositsIndicator": {
       "creation": {
@@ -43,7 +43,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -51,7 +51,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -60,7 +60,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "When that initcode completes successfully and an indicator is pending for authority, the creation deposits the pending indicator as code(authority) in place of the returned data, with the code deposit cost of its 23 bytes."
+      "spec": "When the initcode of an account completes successfully and a delegation indicator is pending for that account, the creation does not deposit the returned data. If the returned data is empty, the creation deposits the pending indicator as the code of that account and clears it."
     },
     "f03_delegatecallFromInitcode_records": {
       "creation": {
@@ -70,12 +70,12 @@
         "op": "CREATE2",
         "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
       },
-      "description": "The initcode DELEGATECALLs a library that executes SETSELFDELEGATE(D1): the account is still under construction, recorded, deposited.",
+      "description": "The initcode DELEGATECALLs a library that executes SETSELFDELEGATE(D1): the account is still being created, recorded, deposited.",
       "expected": {
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -83,7 +83,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -93,7 +93,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "An account is under construction while the initcode of the CREATE, CREATE2, or contract-creation transaction that creates it executes, including in frames that the initcode enters with DELEGATECALL or CALLCODE."
+      "spec": "An account is being created from the start of its initcode, run by a CREATE, CREATE2, or contract-creation transaction, until that creation completes. Its code is then empty, so only its initcode frame and the frames reached from that frame through DELEGATECALL or CALLCODE execute with it as the current execution-context address."
     },
     "f04_callcodeFromInitcode_records": {
       "creation": {
@@ -108,7 +108,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -116,7 +116,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -126,7 +126,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "An account is under construction while the initcode of the CREATE, CREATE2, or contract-creation transaction that creates it executes, including in frames that the initcode enters with DELEGATECALL or CALLCODE."
+      "spec": "An account is being created from the start of its initcode, run by a CREATE, CREATE2, or contract-creation transaction, until that creation completes. Its code is then empty, so only its initcode frame and the frames reached from that frame through DELEGATECALL or CALLCODE execute with it as the current execution-context address."
     },
     "f05_nonEmptyReturnedData_creationFails": {
       "creation": {
@@ -141,7 +141,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -149,7 +149,7 @@
         "ecdsaDisabled": false,
         "finalCode": "0x",
         "returnedData": "0x01",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -169,7 +169,7 @@
           "op": "return"
         }
       ],
-      "spec": "If the returned data is not empty, the creation fails as for invalid code."
+      "spec": "Otherwise the creation fails with an exceptional halt, as when the returned code is invalid, and the pending indicator is discarded with the other state changes of the creation."
     },
     "f06_initcodeReverts_creationFails": {
       "creation": {
@@ -184,7 +184,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -192,7 +192,7 @@
         "ecdsaDisabled": false,
         "finalCode": "0x",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -226,7 +226,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -234,7 +234,7 @@
         "ecdsaDisabled": false,
         "finalCode": "0x",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -289,7 +289,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless code is empty and authority is under construction. delegate_address == address(0)."
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created. delegate_address == address(0)."
     },
     "f09_staticcallFromInitcode_halts": {
       "creation": {
@@ -329,7 +329,7 @@
           "reverts": false
         }
       ],
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless code is empty and authority is under construction. delegate_address == address(0)."
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created. delegate_address == address(0)."
     },
     "f10_twoRecords_lastWins": {
       "creation": {
@@ -339,17 +339,17 @@
         "op": "CREATE2",
         "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
       },
-      "description": "Initcode records D1 in a sub-frame, then D2, and STOPs: the deposited indicator is ef0101||D2. The second record differs from the pending one, so it charges 100 + 9000.",
+      "description": "Initcode records D1 in a sub-frame, then D2, and STOPs: the deposited indicator is ef0101||D2. Every execution while the account is being created charges 100, so each record costs 100.",
       "expected": {
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           },
           {
             "delegate": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -357,7 +357,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
         "returnedData": "0x",
-        "totalGas": 18200
+        "totalGas": 200
       },
       "group": "case7",
       "initcodeBody": [
@@ -377,7 +377,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "Otherwise, let indicator be 0xef0101 || delegate_address. If indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS."
+      "spec": "If authority is not being created, and indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS. Record indicator as the pending delegation indicator of authority, replacing any recorded before."
     },
     "f11_sameRecordTwice_accessGasOnly": {
       "creation": {
@@ -387,12 +387,12 @@
         "op": "CREATE2",
         "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
       },
-      "description": "Initcode records D1 twice: the second record equals the pending one, so it charges 100 only.",
+      "description": "Initcode records D1 twice: the deposited indicator is ef0101||D1, and each record charges 100, as every execution while the account is being created does.",
       "expected": {
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           },
           {
@@ -405,7 +405,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9200
+        "totalGas": 200
       },
       "group": "case7",
       "initcodeBody": [
@@ -425,7 +425,7 @@
           "op": "setSelfDelegate"
         }
       ],
-      "spec": "Otherwise, let indicator be 0xef0101 || delegate_address. If indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS."
+      "spec": "If authority is not being created, and indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS. Record indicator as the pending delegation indicator of authority, replacing any recorded before."
     },
     "f12_create2_pkCommitmentInInitcode_bindsAddress": {
       "creation": {
@@ -440,7 +440,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -448,7 +448,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -473,7 +473,7 @@
         "attempts": [
           {
             "delegate": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
-            "gas": 9100,
+            "gas": 100,
             "result": "recorded"
           }
         ],
@@ -481,7 +481,7 @@
         "ecdsaDisabled": true,
         "finalCode": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
         "returnedData": "0x",
-        "totalGas": 9100
+        "totalGas": 100
       },
       "group": "case7",
       "initcodeBody": [
@@ -517,12 +517,12 @@
           "op": "return"
         }
       ],
-      "spec": "When that initcode completes successfully and an indicator is pending for authority, the creation deposits the pending indicator as code(authority) in place of the returned data, with the code deposit cost of its 23 bytes."
+      "spec": "When the initcode of an account completes successfully and a delegation indicator is pending for that account, the creation does not deposit the returned data. If the returned data is empty, the creation deposits the pending indicator as the code of that account and clears it."
     }
   },
   "eip": 7851,
-  "model": "generate_vectors.py (reference state machine of the PR 12947 text, not a client)",
-  "note": "Case 7: SETSELFDELEGATE in initcode. Gas is the opcode charge only (ACCESS 100, WRITE 9000); the code deposit cost of the 23 bytes is not included, and PR 12947 notes that the write may be charged twice. A halting attempt also consumes the rest of its frame's gas. CREATE2 addresses use keccak256(0xff || factory || salt || keccak256(initcode)).",
-  "specSource": "https://github.com/ethereum/EIPs/pull/12947",
+  "model": "generate_vectors.py (reference state machine of the EIP-7851 initcode rules, not a client)",
+  "note": "Case 7: SETSELFDELEGATE in initcode. Gas is the opcode charge only: 100 for every execution while the account is being created, which never charges WRITE 9000; the code deposit cost of the 23 bytes, charged as any code deposit, is not included. A halting attempt also consumes the rest of its frame's gas. CREATE2 addresses use keccak256(0xff || factory || salt || keccak256(initcode)).",
+  "specSource": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7851.md",
   "version": 1
 }

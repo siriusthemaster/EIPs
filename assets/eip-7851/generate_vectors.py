@@ -7,8 +7,8 @@ no timestamps), so two runs give the same bytes.
   cases.json          cases 1 to 5, the SETSELFDELEGATE rules of ethereum/EIPs PR 12884.
                       Same bytes as the file exported by ts/scripts/export-7851-vectors.ts in
                       siriusthemaster/7702-receive.
-  factory-cases.json  case 7, SETSELFDELEGATE in initcode, the factory path of
-                      ethereum/EIPs PR 12947 (CREATE, CREATE2, DELEGATECALL and CALLCODE from
+  factory-cases.json  case 7, SETSELFDELEGATE in initcode, the factory path now in
+                      EIP-7851 (CREATE, CREATE2, DELEGATECALL and CALLCODE from
                       initcode, returned data, revert, zero delegate, static context).
 
 Both are reference state machines of the spec text, not client implementations.
@@ -106,7 +106,7 @@ SPEC = {
     "replace": "Record indicator as the pending delegation indicator of authority, replacing any recorded before.",
     "gas": "If indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS.",
     "ends": "Like RETURN, it ends the current call frame, so it pushes nothing.",
-    "halt": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+    "halt": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
     "atomic": "If the top-level call reverts, the sweep and pending update both roll back, and the account retains the initial 0xef0100 delegation.",
 }
 
@@ -202,25 +202,25 @@ def create2_address(sender, salt, initcode):
     return "0x" + h[12:].hex()
 
 
-# ---------------------------------------------------------------- case 7: SETSELFDELEGATE in initcode (PR 12947)
+# ---------------------------------------------------------------- case 7: SETSELFDELEGATE in initcode
 #
 # Initcode ops:
 #   {op: setSelfDelegate, delegate, context: initcode | delegatecall | callcode | staticcall, static?}
 #       context names how the frame that executes SETSELFDELEGATE was entered from the initcode.
-#       initcode, delegatecall and callcode execute as the account under construction;
+#       initcode, delegatecall and callcode execute as the account being created;
 #       staticcall is a static context.
-#   {op: frame, reverts, body}: a sub-frame of the account under construction.
+#   {op: frame, reverts, body}: a sub-frame of the account being created.
 #   {op: return, data}: sets the data the initcode returns.
 #   {op: revert}: the initcode reverts.
 
 FSPEC = {
-    "allow": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless code is empty and authority is under construction. delegate_address == address(0).",
-    "under": "An account is under construction while the initcode of the CREATE, CREATE2, or contract-creation transaction that creates it executes, including in frames that the initcode enters with DELEGATECALL or CALLCODE.",
-    "deposit": "When that initcode completes successfully and an indicator is pending for authority, the creation deposits the pending indicator as code(authority) in place of the returned data, with the code deposit cost of its 23 bytes.",
-    "nonempty": "If the returned data is not empty, the creation fails as for invalid code.",
+    "allow": "SETSELFDELEGATE must cause an exceptional halt if any of the following hold: Executed in a static context. code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created. delegate_address == address(0).",
+    "under": "An account is being created from the start of its initcode, run by a CREATE, CREATE2, or contract-creation transaction, until that creation completes. Its code is then empty, so only its initcode frame and the frames reached from that frame through DELEGATECALL or CALLCODE execute with it as the current execution-context address.",
+    "deposit": "When the initcode of an account completes successfully and a delegation indicator is pending for that account, the creation does not deposit the returned data. If the returned data is empty, the creation deposits the pending indicator as the code of that account and clears it.",
+    "nonempty": "Otherwise the creation fails with an exceptional halt, as when the returned code is invalid, and the pending indicator is discarded with the other state changes of the creation.",
     "revert": "Pending delegation indicators follow normal EVM revert semantics: if a call frame reverts or halts exceptionally, each account has again the pending delegation indicator, if any, that it had when the frame was entered.",
     "create2": "A CREATE2 address commits to the initcode, so a factory that puts the account's public key, or the hash of its signer configuration, into the initcode and writes it to storage there binds the address to that key: nobody can deploy the same address with another key.",
-    "once": "Otherwise, let indicator be 0xef0101 || delegate_address. If indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS.",
+    "once": "If authority is not being created, and indicator differs from the pending delegation indicator of authority, or from code if none is pending, charge SETSELFDELEGATE_WRITE_GAS. Record indicator as the pending delegation indicator of authority, replacing any recorded before.",
 }
 
 
@@ -242,9 +242,8 @@ def run_creation(body):
             attempts.append({"delegate": d, "result": "halt", "haltReason": halt, "gas": ACCESS})
             raise Halt(halt)
         ind = indicator("ef0101", d)
-        # code is empty, so with nothing pending the comparison value is empty code
-        cmp = st["pending"]
-        gas = ACCESS + (WRITE if ind != cmp else 0)
+        # authority is being created, so SETSELFDELEGATE_WRITE_GAS is never charged here
+        gas = ACCESS
         st["pending"] = ind
         attempts.append({"delegate": d, "result": "recorded", "gas": gas})
 
@@ -333,7 +332,7 @@ def build_factory_cases():
               FSPEC["allow"] + " " + FSPEC["deposit"], "CREATE2", F_OK, [sd(D1)]),
         fcase("f02_create_initcode_depositsIndicator", "Same initcode deployed with CREATE: same result. A CREATE address does not commit to the initcode.",
               FSPEC["deposit"], "CREATE", F_OK, [sd(D1)]),
-        fcase("f03_delegatecallFromInitcode_records", "The initcode DELEGATECALLs a library that executes SETSELFDELEGATE(D1): the account is still under construction, recorded, deposited.",
+        fcase("f03_delegatecallFromInitcode_records", "The initcode DELEGATECALLs a library that executes SETSELFDELEGATE(D1): the account is still being created, recorded, deposited.",
               FSPEC["under"], "CREATE2", lib_call("f4", "00"), [dict(sd(D1), context="delegatecall")]),
         fcase("f04_callcodeFromInitcode_records", "The initcode CALLCODEs a library that executes SETSELFDELEGATE(D1): recorded and deposited.",
               FSPEC["under"], "CREATE2", lib_call("f2", "00"), [dict(sd(D1), context="callcode")]),
@@ -347,9 +346,9 @@ def build_factory_cases():
               FSPEC["allow"], "CREATE2", push_initcode(ZERO, "00"), [sd(ZERO)]),
         fcase("f09_staticcallFromInitcode_halts", "The initcode STATICCALLs a library that executes SETSELFDELEGATE(D1): static context, exceptional halt of that frame; the initcode continues and STOPs, the account is created with empty code.",
               FSPEC["allow"], "CREATE2", lib_call("fa", "00"), [frame(False, dict(sd(D1), context="staticcall"))]),
-        fcase("f10_twoRecords_lastWins", "Initcode records D1 in a sub-frame, then D2, and STOPs: the deposited indicator is ef0101||D2. The second record differs from the pending one, so it charges 100 + 9000.",
+        fcase("f10_twoRecords_lastWins", "Initcode records D1 in a sub-frame, then D2, and STOPs: the deposited indicator is ef0101||D2. Every execution while the account is being created charges 100, so each record costs 100.",
               FSPEC["once"], "CREATE2", lib_call("f4", "73" + D2[2:] + "a700"), [frame(False, dict(sd(D1), context="delegatecall")), sd(D2)]),
-        fcase("f11_sameRecordTwice_accessGasOnly", "Initcode records D1 twice: the second record equals the pending one, so it charges 100 only.",
+        fcase("f11_sameRecordTwice_accessGasOnly", "Initcode records D1 twice: the deposited indicator is ef0101||D1, and each record charges 100, as every execution while the account is being created does.",
               FSPEC["once"], "CREATE2", lib_call("f4", "73" + D1[2:] + "a700"), [frame(False, dict(sd(D1), context="delegatecall")), sd(D1)]),
         fcase("f12_create2_pkCommitmentInInitcode_bindsAddress", "The initcode carries a 32-byte commitment to the account's public key. The CREATE2 address commits to the initcode, so another commitment gives another address.",
               FSPEC["create2"], "CREATE2", ic_pk, [sd(D1)], {"publicKeyCommitment": "0x" + PK_COMMIT}),
@@ -362,10 +361,10 @@ def build_factory_cases():
     assert cases["f12_create2_pkCommitmentInInitcode_bindsAddress"]["creation"]["create2Address"] != cases["f13_create2_otherPkCommitment_otherAddress"]["creation"]["create2Address"]
     return {
         "eip": 7851,
-        "specSource": "https://github.com/ethereum/EIPs/pull/12947",
+        "specSource": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7851.md",
         "version": 1,
-        "model": "generate_vectors.py (reference state machine of the PR 12947 text, not a client)",
-        "note": "Case 7: SETSELFDELEGATE in initcode. Gas is the opcode charge only (ACCESS 100, WRITE 9000); the code deposit cost of the 23 bytes is not included, and PR 12947 notes that the write may be charged twice. A halting attempt also consumes the rest of its frame's gas. CREATE2 addresses use keccak256(0xff || factory || salt || keccak256(initcode)).",
+        "model": "generate_vectors.py (reference state machine of the EIP-7851 initcode rules, not a client)",
+        "note": "Case 7: SETSELFDELEGATE in initcode. Gas is the opcode charge only: 100 for every execution while the account is being created, which never charges WRITE 9000; the code deposit cost of the 23 bytes, charged as any code deposit, is not included. A halting attempt also consumes the rest of its frame's gas. CREATE2 addresses use keccak256(0xff || factory || salt || keccak256(initcode)).",
         "cases": cases,
     }
 

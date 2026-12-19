@@ -494,7 +494,7 @@
       "pre": {
         "code": "0x73d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a7"
       },
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
       "tx": {
         "body": [
           {
@@ -527,7 +527,7 @@
       "pre": {
         "code": "0x"
       },
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
       "tx": {
         "body": [
           {
@@ -560,7 +560,7 @@
       "pre": {
         "code": "0xef0101d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
       },
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
       "tx": {
         "body": [
           {
@@ -593,7 +593,7 @@
       "pre": {
         "code": "0xef0100d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
       },
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
       "tx": {
         "body": [
           {
@@ -627,7 +627,7 @@
       "pre": {
         "code": "0xef0102d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
       },
-      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts, empty accounts, and accounts under construction); delegate_address == address(0).",
+      "spec": "SETSELFDELEGATE must cause an exceptional halt if: static context; code is not a 23-byte delegation indicator starting with 0xef0100 or 0xef0101 (including regular deployed contracts and empty accounts), unless authority is being created; delegate_address == address(0).",
       "tx": {
         "body": [
           {

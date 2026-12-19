@@ -152,10 +152,27 @@
       },
       "group": "notIndicator",
       "reachable": false
+    },
+    "d10_eip1167_pqBornClone": {
+      "code": "0x363d3d373d3d3d363d73d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d15af43d82803e903d91602b57fd5bf3",
+      "description": "PQ-born (n = 0) smart-account clone: 45-byte EIP-1167 minimal proxy targeting the same implementation D as d02. Not a delegation indicator. Distinguishes an 0xef0101 migrated EOA, whose retired secp256k1 address still relies on EIP-8151 ecRecover filtering, from a CREATE2-deployed n = 0 PQ account that never had an ECDSA preimage.",
+      "expected": {
+        "callsExecuteDelegate": false,
+        "delegate": null,
+        "ecdsaDisabled": false,
+        "ef0100OnlyDetectorAgrees": true,
+        "extcodecopyFirst3": "0x363d3d",
+        "extcodehash": "0x6b1c98a28522edc520cf893e1625d9218cbf2792ddda3c8bfe73a75000f519d0",
+        "extcodesize": 45,
+        "kind": "notIndicator",
+        "prefix": null
+      },
+      "group": "notIndicator",
+      "reachable": true
     }
   },
   "eip": 7851,
-  "note": "Account code as stored in state, and what a detector, EXTCODESIZE, EXTCODEHASH and EXTCODECOPY should report for it. EXTCODE* observe the indicator itself and do not follow it. A delegation indicator is exactly 23 bytes: 0xef0100 or 0xef0101 followed by the 20-byte delegate. ef0100OnlyDetectorAgrees marks the cases where a detector that only knows 0xef0100 gives the right answer; it is false only for the 0xef0101 cases.",
+  "note": "Account code as stored in state, and what a detector, EXTCODESIZE, EXTCODEHASH and EXTCODECOPY should report for it. EXTCODE* observe the indicator itself and do not follow it. A delegation indicator is exactly 23 bytes: 0xef0100 or 0xef0101 followed by the 20-byte delegate. ef0100OnlyDetectorAgrees marks the cases where a detector that only knows 0xef0100 gives the right answer; it is false only for the 0xef0101 cases. d10 is a reachable 45-byte EIP-1167 clone of the same implementation D as d02: it is not an indicator, and ecdsaDisabled is false.",
   "specSource": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7851.md",
   "version": 1
 }

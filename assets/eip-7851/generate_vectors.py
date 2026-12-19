@@ -13,8 +13,12 @@ no timestamps), so two runs give the same bytes.
 
 Both are reference state machines of the spec text, not client implementations.
 
+  detector-cases.json  not regenerated here. --check still verifies each detector
+                      code hash, length, and first 3 bytes against the listed code.
+
 Usage: python3 generate_vectors.py [--check] [outDir]
   --check  regenerate in memory and fail if cases.json or factory-cases.json in outDir differ.
+           Also fail if detector-cases.json hashes or sizes do not match the listed code.
 """
 import json
 import os
@@ -389,7 +393,29 @@ def main():
         else:
             open(path, "w").write(text)
             print("wrote", path)
+    if check:
+        bad |= not check_detector_cases(os.path.join(out, "detector-cases.json"))
     sys.exit(1 if bad else 0)
+
+
+def check_detector_cases(path):
+    if not os.path.exists(path):
+        print("detector-cases.json", "MISSING")
+        return False
+    doc = json.load(open(path))
+    ok = True
+    for cid, case in doc["cases"].items():
+        raw = case["code"][2:]
+        size = len(raw) // 2
+        first3 = "0x" + raw[:6]
+        digest = None if raw == "" else "0x" + keccak256(bytes.fromhex(raw)).hex()
+        exp = case["expected"]
+        match = exp["extcodesize"] == size and exp["extcodecopyFirst3"] == first3 and exp["extcodehash"] == digest
+        if not match:
+            print(cid, "DIFFERS")
+            ok = False
+    print("detector-cases.json", "identical" if ok else "DIFFERS")
+    return ok
 
 
 if __name__ == "__main__":

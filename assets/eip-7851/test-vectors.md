@@ -26,13 +26,14 @@ The file is canonical JSON (sorted keys, no timestamps), so regenerating it give
 
 ## Detector vectors: 0xef0100 and 0xef0101
 
-`detector-cases.json` (format in `detector-schema.json`) has 9 cases for code that inspects another account's code, for example a wallet, a facts lens or a relayer that wants to know whether an address is delegated and whether its ECDSA key still works. EIP-7851 requires `0xef0101 || delegate_address` to execute like `0xef0100 || delegate_address`, and `EXTCODESIZE`, `EXTCODEHASH` and `EXTCODECOPY` see the indicator without following it. A detector written for EIP-7702 that matches only `0xef0100`, or only `keccak256(0xef0100 || D)`, reports an `0xef0101` account as a regular contract.
+`detector-cases.json` (format in `detector-schema.json`) has 10 cases for code that inspects another account's code, for example a wallet, a facts lens or a relayer that wants to know whether an address is delegated and whether its ECDSA key still works. EIP-7851 requires `0xef0101 || delegate_address` to execute like `0xef0100 || delegate_address`, and `EXTCODESIZE`, `EXTCODEHASH` and `EXTCODECOPY` see the indicator without following it. A detector written for EIP-7702 that matches only `0xef0100`, or only `keccak256(0xef0100 || D)`, reports an `0xef0101` account as a regular contract.
 
 - d01: `0xef0100 || D`, delegated, ECDSA enabled.
 - d02: `0xef0101 || D`, same delegate, delegated, ECDSA disabled. Different code hash from d01.
 - d03: `0xef0101 || D2`, the delegate is read from bytes 3 to 22 for both prefixes.
 - d04, d05: empty code and a regular contract, not delegated.
 - d06 to d09: `0xef0102 || D`, 22 and 24 byte `0xef0101` codes and a bare `0xef01`. These cannot exist in state, and a detector must still reject them (exact length 23, third byte 0x00 or 0x01).
+- d10: 45-byte EIP-1167 minimal proxy targeting the same implementation `D` as d02. Reachable `CREATE2` clone of a PQ-born (`n = 0`) account. `kind` is `notIndicator` and `ecdsaDisabled` is false. This is the boundary against d02: an `0xef0101` migrated EOA still relies on EIP-8151 `ecRecover` filtering of its retired secp256k1 address, while a PQ-born clone never had an ECDSA preimage.
 
 Each case lists the expected kind, prefix, delegate, `ecdsaDisabled`, `EXTCODESIZE`, `EXTCODEHASH` and the first 3 bytes of `EXTCODECOPY`. `ef0100OnlyDetectorAgrees` is false exactly for d02 and d03, so a harness can show that a 0xef0100-only detector fails them. Code hashes were checked with `cast keccak`. A matching Solidity check:
 
